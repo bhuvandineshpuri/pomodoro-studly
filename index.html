@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Studly — 3D Pomodoro Desk</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <script src="./src/ui/authGuard.js"></script>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#d42b23" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 28% 22%, #2a241d 0%, #16181a 48%, #0d0f11 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      color: #f4f1ea;
+    }
+    .bg-clock {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 64px;
+      pointer-events: none;
+      user-select: none;
+      z-index: 1;
+      opacity: 0.34;
+    }
+    .bg-clock-digits {
+      font-size: clamp(78px, 17vw, 240px);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 0.92;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 36px currentColor;
+    }
+    .bg-clock-sub {
+      margin-bottom: 8px;
+      font-size: clamp(11px, 1.25vw, 16px);
+      font-weight: 600;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      opacity: 0.78;
+    }
+    #hero-canvas {
+      position: relative;
+      z-index: 2;
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    .hero-pill {
+      position: fixed;
+      left: 24px;
+      bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(18, 17, 15, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 13px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      transition: background 0.2s ease, border-color 0.2s ease;
+      z-index: 10;
+    }
+    .hero-pill.alarming {
+      background: rgba(185, 26, 26, 0.92);
+      border-color: rgba(255, 200, 180, 0.8);
+      animation: heroAlarmPulse 0.7s ease-in-out infinite alternate;
+    }
+    @keyframes heroAlarmPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.03); }
+    }
+    .hero-pill button {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .hero-pill button:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    .music-wrap {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+    }
+    .music-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(18, 17, 15, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f4f1ea;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .music-btn.playing {
+      border-color: rgba(212, 43, 35, 0.8);
+      background: rgba(34, 20, 18, 0.86);
+    }
+    .music-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #7c8490;
+    }
+    .music-btn.playing .music-dot {
+      background: #e94335;
+      box-shadow: 0 0 8px #e94335;
+    }
+    .music-menu {
+      width: 290px;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(18, 19, 22, 0.88);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+      display: none;
+    }
+    .music-menu.open {
+      display: block;
+    }
+    .music-group-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #9aa2ad;
+      margin: 8px 0 6px;
+    }
+    .music-group-title:first-child { margin-top: 0; }
+    .music-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .track-btn {
+      appearance: none;
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: #ece8e0;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .track-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .track-btn.active {
+      border-color: #d42b23;
+      background: rgba(212, 43, 35, 0.22);
+    }
+    .track-name {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .track-desc {
+      display: block;
+      font-size: 10px;
+      color: #9aa2ad;
+      margin-top: 2px;
+    }
+    .music-footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .music-footer input[type="range"] {
+      flex: 1;
+      accent-color: #d42b23;
+      cursor: pointer;
+    }
+    .music-stop {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f4f1ea;
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 3;
+      background: radial-gradient(circle at 50% 48%, transparent 56%, rgba(0, 0, 0, 0.36) 100%);
+    }
+    .desk-notes-card {
+      position: fixed; right: 24px; top: 68px; width: 310px; z-index: 14;
+      background: rgba(18, 19, 22, 0.88); backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px;
+      padding: 14px; box-shadow: 0 18px 46px rgba(0,0,0,0.5);
+      display: none; flex-direction: column; gap: 10px; font-size: 13px;
+    }
+    .desk-notes-card.open { display: flex; }
+    .deadlines-card {
+      position: fixed; right: 24px; top: 68px; width: min(372px, calc(100vw - 48px)); z-index: 16;
+      background: rgba(16, 18, 22, 0.93); backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 16px;
+      padding: 15px; box-shadow: 0 22px 54px rgba(0,0,0,0.58);
+      display: none; flex-direction: column; gap: 10px; font-size: 13px;
+      max-height: calc(100vh - 150px); overflow-y: auto;
+    }
+    .deadlines-card.open { display: flex; }
+    .dl-input {
+      width: 100%; background: rgba(10, 11, 14, 0.85); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 8px; color: #f4f1ea; padding: 7px 9px; font-size: 12px; outline: none;
+      font-family: inherit;
+    }
+    .dl-input:focus { border-color: #d42b23; }
+    .dl-btn {
+      appearance: none; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.08); color: #f4f1ea;
+      border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+    }
+    .dl-btn:hover { background: rgba(255,255,255,0.16); }
+    .dl-btn.primary { background: #d42b23; border-color: #d42b23; color: #fff; }
+    .dl-row {
+      display: flex; flex-direction: column; gap: 6px; padding: 9px 10px;
+      border-radius: 10px; background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .dl-row.done { opacity: 0.55; }
+    .dl-badge {
+      display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700;
+      background: rgba(255,255,255,0.1); color: #d5dbe3;
+    }
+    .dl-badge.urgent { background: rgba(212, 43, 35, 0.28); color: #ffb3ab; }
+    .dl-badge.overdue { background: rgba(235, 64, 52, 0.42); color: #ffd4cf; }
+    .dl-badge.soon { background: rgba(242, 169, 59, 0.24); color: #ffd89b; }
+    .tour-pill {
+      position: fixed; bottom: 72px; left: 24px; z-index: 15;
+      max-width: 340px; padding: 11px 14px; border-radius: 12px;
+      background: rgba(20, 22, 26, 0.90); backdrop-filter: blur(14px);
+      border: 1px solid rgba(212, 43, 35, 0.55); box-shadow: 0 14px 36px rgba(0,0,0,0.45);
+      font-size: 12px; color: #f4f1ea; display: none; align-items: center; gap: 10px;
+    }
+    .tour-pill.open { display: flex; }
+    .zen-hidden { display: none !important; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js",
+        "three/addons/": "./node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="bg-clock" aria-hidden="true">
+    <div class="bg-clock-sub" id="bg-clock-sub">STUDLY · FOCUS TIME</div>
+    <div class="bg-clock-digits" id="bg-clock-digits">09:23</div>
+  </div>
+  <canvas id="hero-canvas"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div id="top-bar" style="position:fixed;top:18px;left:20px;right:20px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;z-index:10;pointer-events:none;">
+    <a id="menu-pill" href="./menu.html" style="pointer-events:auto;padding:8px 15px;border-radius:999px;background:rgba(18,17,15,0.72);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.16);color:#f4f1ea;font-size:13px;text-decoration:none;white-space:nowrap;">Study Menu &rarr;</a>
+    <div style="pointer-events:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;" id="top-pills">
+      <button id="wakelock-btn" title="Keep display awake during study sessions" style="appearance:none;padding:7px 11px;border-radius:999px;background:rgba(18,17,15,0.72);backdrop-filter:blur(12px);border:1px solid rgba(142,224,154,0.45);color:#b9f2c1;font-size:12px;cursor:pointer;white-space:nowrap;">Screen: Awake</button>
+      <button id="mood-btn" style="appearance:none;padding:7px 11px;border-radius:999px;background:rgba(18,17,15,0.72);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.16);color:#f4f1ea;font-size:12px;cursor:pointer;white-space:nowrap;">Light: Morning</button>
+      <button id="chain-btn" style="appearance:none;padding:7px 11px;border-radius:999px;background:rgba(18,17,15,0.72);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.16);color:#f4f1ea;font-size:12px;cursor:pointer;white-space:nowrap;">Auto-Chain: On</button>
+      <button data-cam="overview" style="appearance:none;padding:7px 10px;border-radius:999px;background:rgba(18,17,15,0.72);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.16);color:#f4f1ea;font-size:12px;cursor:pointer;white-space:nowrap;">Overview</button>
+      <button data-cam="tomato" style="appearance:none;padding:7px 10px;border-radius:999px;background:rgba(18,17,15,0.72);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.16);color:#f4f1ea;font-size:12px;cursor:pointer;white-space:nowrap;">Tomato</button>
+      <button data-cam="notebook" style="appearance:none;padding:7px 10px;border-radius:999px;background:rgba(18,17,15,0.72);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.16);color:#f4f1ea;font-size:12px;cursor:pointer;white-space:nowrap;">Notebook</button>
+      <button data-cam="top" style="appearance:none;padding:7px 10px;border-radius:999px;background:rgba(18,17,15,0.72);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.16);color:#f4f1ea;font-size:12px;cursor:pointer;white-space:nowrap;">Top</button>
+    </div>
+    <div style="pointer-events:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;" id="right-pills">
+      <button id="deadlines-btn" style="appearance:none;padding:7px 12px;border-radius:999px;background:rgba(18,17,15,0.72);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.16);color:#f4f1ea;font-size:12px;cursor:pointer;white-space:nowrap;">Deadlines</button>
+      <a href="./login.html" id="profile-pill" style="padding:7px 13px;border-radius:999px;background:rgba(18,17,15,0.72);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.16);color:#f4f1ea;font-size:12px;text-decoration:none;white-space:nowrap;">Profile &rarr;</a>
+      <button id="logout-btn" style="appearance:none;padding:7px 12px;border-radius:999px;background:rgba(18,17,15,0.72);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.16);color:#f7b2a8;font-size:12px;cursor:pointer;white-space:nowrap;">Sign Out</button>
+    </div>
+  </div>
+  <div class="desk-notes-card" id="desk-notes-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#cfd5de;">Desk Checklist</strong>
+      <button id="close-desk-notes" style="background:none;border:0;color:#9aa2ad;font-size:16px;cursor:pointer;">&times;</button>
+    </div>
+    <div id="desk-task-list" style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto;"></div>
+    <a href="./notes.html" style="color:#f7b2a8;font-size:12px;text-decoration:none;">Open full Scratchpad &rarr;</a>
+  </div>
+  <div class="deadlines-card" id="deadlines-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div>
+        <strong style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#f7b2a8;">Google Calendar Deadlines</strong>
+        <div id="dl-sync-status" style="font-size:11px;color:#9aa2ad;margin-top:2px;">Plug in Google Calendar to track upcoming deadlines</div>
+      </div>
+      <button id="close-deadlines" style="background:none;border:0;color:#9aa2ad;font-size:18px;cursor:pointer;">&times;</button>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button type="button" class="dl-btn primary" id="dl-sync-gcal-btn" style="flex:1;">Sync Google Calendar</button>
+      <label class="dl-btn" style="cursor:pointer;">Import .ics<input id="dl-ics-input" type="file" accept=".ics,text/calendar" style="display:none;" /></label>
+      <button type="button" class="dl-btn" id="dl-fix-sched-btn">Auto-Fix</button>
+      <button type="button" class="dl-btn" id="dl-export-ics-btn">Export .ics</button>
+    </div>
+    <details style="font-size:11px;color:#9aa2ad;">
+      <summary style="cursor:pointer;">Google OAuth Client ID (for live two-way sync)</summary>
+      <input class="dl-input" id="dl-gcal-client-id" type="text" placeholder="xxxxxx.apps.googleusercontent.com" style="margin-top:6px;" />
+    </details>
+    <form id="dl-add-form" style="display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);">
+      <input class="dl-input" id="dl-title" type="text" placeholder="Deadline title (e.g. Calculus Midterm)" required />
+      <div style="display:grid;grid-template-columns:1.35fr 0.75fr auto;gap:6px;">
+        <input class="dl-input" id="dl-due" type="datetime-local" required />
+        <select class="dl-input" id="dl-prep">
+          <option value="25" selected>25m prep</option>
+          <option value="45">45m prep</option>
+          <option value="15">15m prep</option>
+          <option value="60">60m prep</option>
+        </select>
+        <button type="submit" class="dl-btn primary">Add</button>
+      </div>
+    </form>
+    <div id="dl-list" style="display:flex;flex-direction:column;gap:7px;"></div>
+  </div>
+  <div class="tour-pill" id="tour-pill">
+    <span id="tour-text" style="flex:1;">1/3: Tap the tomato to start a Pomodoro.</span>
+    <button id="tour-next" style="border:0;background:#d42b23;color:#fff;border-radius:7px;padding:5px 10px;font-size:11px;cursor:pointer;">Next</button>
+  </div>
+  <div class="hero-pill" id="hero-pill">
+    <span id="hero-text">Tap the tomato to begin a Pomodoro</span>
+    <button id="hero-action" style="display: none;">Dismiss Alarm</button>
+  </div>
+
+  <div class="music-wrap">
+    <div class="music-menu" id="music-menu">
+      <div class="music-group-title">Ambient Worlds (Mixable)</div>
+      <div class="music-grid" id="ambient-grid"></div>
+      <div class="music-group-title">Scientific Hz Sounds (Mixable)</div>
+      <div class="music-grid" id="hz-grid"></div>
+      <div class="music-footer" style="flex-direction:column;align-items:stretch;gap:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#8ee09a;letter-spacing:0.04em;text-transform:uppercase;">
+          <span>400% Audio &amp; Alarm Boost Active</span>
+          <button type="button" class="music-stop" id="test-alarm-btn" style="padding:2px 8px;">Test Bell</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size: 11px; color: #9aa2ad; min-width:52px;">Ambient</span>
+          <input id="amb-volume" type="range" min="0" max="1" step="0.02" value="0.5" />
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size: 11px; color: #9aa2ad; min-width:52px;">Hz Vol</span>
+          <input id="hz-volume" type="range" min="0" max="1" step="0.02" value="0.4" />
+          <button class="music-stop" id="music-stop">Stop</button>
+        </div>
+      </div>
+    </div>
+    <button class="music-btn" id="music-btn">
+      <span class="music-dot"></span>
+      <span id="music-btn-label">Focus Music</span>
+    </button>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { createHeroScene } from "./src/scene.js";
+    import { createPomodoroAlarm } from "./src/audio/pomodoroAlarm.js";
+    import { createFocusSounds } from "./src/audio/focusSounds.js";
+    import { initWakeLock } from "./src/ui/wakeLock.js";
+    import {
+      getDeadlines,
+      addDeadline,
+      toggleDeadlineDone,
+      deleteDeadline,
+      getDeadlineCountdown,
+      getMostUrgentDeadline,
+      syncGoogleCalendarPlugin,
+      pushDeadlineToGoogleCalendar,
+      importIcsCalendarText,
+      fixScheduleAroundCalendar,
+      downloadScheduleIcs,
+      getSavedGoogleClientId,
+      setSavedGoogleClientId
+    } from "./src/ui/googleCalendarSync.js";
+
+    const canvas = document.getElementById("hero-canvas");
+    const clockDigitsEl = document.getElementById("bg-clock-digits");
+    const clockSubEl = document.getElementById("bg-clock-sub");
+    const pillEl = document.getElementById("hero-pill");
+    const textEl = document.getElementById("hero-text");
+    const actionBtn = document.getElementById("hero-action");
+    const alarm = createPomodoroAlarm();
+    const focusSounds = createFocusSounds();
+
+    const musicBtn = document.getElementById("music-btn");
+    const musicBtnLabel = document.getElementById("music-btn-label");
+    const musicMenu = document.getElementById("music-menu");
+    const ambientGrid = document.getElementById("ambient-grid");
+    const hzGrid = document.getElementById("hz-grid");
+    const ambVol = document.getElementById("amb-volume");
+    const hzVol = document.getElementById("hz-volume");
+    const musicStop = document.getElementById("music-stop");
+
+    function syncMusicUi() {
+      const activeIds = focusSounds.getActiveTracks();
+      const labels = activeIds.map((id) => focusSounds.tracks.find((t) => t.id === id)?.label).filter(Boolean);
+      musicBtn.classList.toggle("playing", labels.length > 0 && !focusSounds.isMuted());
+      musicBtnLabel.textContent = labels.length
+        ? (focusSounds.isMuted() ? `Muted (${labels.join(" + ")})` : `Playing: ${labels.join(" + ")}`)
+        : "Focus Music";
+      document.querySelectorAll(".track-btn").forEach((btn) => {
+        btn.classList.toggle("active", activeIds.includes(btn.dataset.trackId));
+      });
+    }
+
+    for (const track of focusSounds.tracks) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "track-btn";
+      btn.dataset.trackId = track.id;
+      btn.innerHTML = `<span class="track-name">${track.label}</span><span class="track-desc">${track.desc}</span>`;
+      btn.addEventListener("click", () => {
+        focusSounds.play(track.id);
+        syncMusicUi();
+      });
+      if (track.group === "Ambient") ambientGrid.appendChild(btn);
+      else hzGrid.appendChild(btn);
+    }
+
+    musicBtn.addEventListener("click", () => {
+      musicMenu.classList.toggle("open");
+    });
+
+    ambVol.addEventListener("input", (e) => focusSounds.setGroupVolume("Ambient", Number(e.target.value)));
+    hzVol.addEventListener("input", (e) => focusSounds.setGroupVolume("Hz Sounds", Number(e.target.value)));
+
+    musicStop.addEventListener("click", () => {
+      focusSounds.stop();
+      syncMusicUi();
+    });
+
+    const testAlarmBtn = document.getElementById("test-alarm-btn");
+    let testRingTimeout = null;
+    testAlarmBtn?.addEventListener("click", () => {
+      alarm.unlock();
+      if (alarm.isRinging()) {
+        alarm.stop();
+        clearTimeout(testRingTimeout);
+        testAlarmBtn.textContent = "Test Bell";
+      } else {
+        alarm.start();
+        testAlarmBtn.textContent = "Stop Bell";
+        testRingTimeout = setTimeout(() => {
+          if (!hero.getState().alarming) {
+            alarm.stop();
+            testAlarmBtn.textContent = "Test Bell";
+          }
+        }, 1400);
+      }
+    });
+
+    // Screen Wake Lock (prevents display sleep while studying)
+    const wakeLockBtn = document.getElementById("wakelock-btn");
+    const wakeLock = initWakeLock((st) => {
+      if (!wakeLockBtn) return;
+      if (!st.supported) {
+        wakeLockBtn.textContent = "Screen: No API";
+        wakeLockBtn.style.borderColor = "rgba(255,255,255,0.16)";
+        wakeLockBtn.style.color = "#9aa2ad";
+      } else if (!st.enabled) {
+        wakeLockBtn.textContent = "Screen: Sleep OK";
+        wakeLockBtn.style.borderColor = "rgba(255,255,255,0.16)";
+        wakeLockBtn.style.color = "#9aa2ad";
+      } else if (st.active) {
+        wakeLockBtn.textContent = "Screen: Awake ✓";
+        wakeLockBtn.style.borderColor = "rgba(142,224,154,0.6)";
+        wakeLockBtn.style.color = "#8ee09a";
+      } else {
+        wakeLockBtn.textContent = "Screen: Tap to Keep On";
+        wakeLockBtn.style.borderColor = "rgba(247,178,168,0.5)";
+        wakeLockBtn.style.color = "#f7b2a8";
+      }
+    });
+    wakeLockBtn?.addEventListener("click", () => {
+      wakeLock.toggle();
+    });
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance"
+    });
+    renderer.setClearColor(0x000000, 0);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1.02;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+
+    const hero = await createHeroScene({ transparentBackground: true });
+    const { scene, camera, objects } = hero;
+
+    const resize = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    };
+    resize();
+
+    let clock24h = true;
+    let autoChain = true;
+    let cyclePhase = "focus"; // "focus" | "break"
+    let completedSprints = 0;
+    const moods = ["morning", "golden", "night"];
+    let moodIdx = 0;
+
+    const bgClockWrap = document.querySelector(".bg-clock");
+    const signInLink = document.getElementById("profile-pill");
+    const rightPills = document.getElementById("right-pills");
+    const musicWrap = document.querySelector(".music-wrap");
+
+    // Google Calendar Plugin & Deadlines Tracker UI
+    const deadlinesBtn = document.getElementById("deadlines-btn");
+    const deadlinesCard = document.getElementById("deadlines-card");
+    const closeDeadlines = document.getElementById("close-deadlines");
+    const dlListEl = document.getElementById("dl-list");
+    const dlStatusEl = document.getElementById("dl-sync-status");
+    const dlClientInput = document.getElementById("dl-gcal-client-id");
+    const dlDueInput = document.getElementById("dl-due");
+
+    if (dlClientInput) dlClientInput.value = getSavedGoogleClientId();
+    if (dlDueInput && !dlDueInput.value) {
+      const def = new Date(Date.now() + 86400000);
+      dlDueInput.value = `${def.getFullYear()}-${String(def.getMonth() + 1).padStart(2, "0")}-${String(def.getDate()).padStart(2, "0")}T17:00`;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function renderDeadlines() {
+      const list = getDeadlines();
+      const active = list.filter((d) => !d.done);
+      const urgentNext = active[0];
+      if (urgentNext) {
+        const cd = getDeadlineCountdown(urgentNext.dueIso);
+        deadlinesBtn.textContent = `Deadlines (${active.length}) · ${cd.label}`;
+        deadlinesBtn.style.borderColor = cd.urgency === "urgent" || cd.urgency === "overdue" ? "rgba(212,43,35,0.75)" : "rgba(255,255,255,0.22)";
+      } else {
+        deadlinesBtn.textContent = "Deadlines";
+        deadlinesBtn.style.borderColor = "rgba(255,255,255,0.16)";
+      }
+
+      dlListEl.innerHTML = list.length
+        ? ""
+        : `<div style="font-size:12px;color:#9aa2ad;padding:6px 0;">No deadlines tracked yet. Add one above or sync Google Calendar.</div>`;
+
+      for (const dl of list) {
+        const cd = getDeadlineCountdown(dl.dueIso);
+        const row = document.createElement("div");
+        row.className = `dl-row ${dl.done ? "done" : ""}`;
+        row.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <label style="display:flex;align-items:center;gap:7px;flex:1;cursor:pointer;font-weight:600;">
+              <input type="checkbox" ${dl.done ? "checked" : ""} />
+              <span>${escapeHtml(dl.title)}</span>
+            </label>
+            <span class="dl-badge ${dl.done ? "" : cd.urgency}">${dl.done ? "Done" : cd.label}</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;color:#9aa2ad;">
+            <span>${escapeHtml(dl.course || "Study")} · ${new Date(dl.dueIso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="dl-btn" data-prep="${dl.prepMins || 25}">${dl.prepMins || 25}m Prep</button>
+              <button type="button" class="dl-btn" data-gcal>+ GCal</button>
+              <button type="button" class="dl-btn" data-del>&times;</button>
+            </div>
+          </div>
+        `;
+        row.querySelector("input").addEventListener("change", () => {
+          toggleDeadlineDone(dl.id);
+          renderDeadlines();
+        });
+        row.querySelector("[data-prep]").addEventListener("click", () => {
+          hero.convertToPomodoro(dl.prepMins || 25);
+          syncUi();
+          deadlinesCard.classList.remove("open");
+        });
+        row.querySelector("[data-gcal]").addEventListener("click", async () => {
+          dlStatusEl.textContent = "Pushing deadline to Google Calendar…";
+          try {
+            const res = await pushDeadlineToGoogleCalendar(dl);
+            dlStatusEl.textContent = res.mode === "api" ? `Added "${dl.title}" to Google Calendar!` : "Opened Google Calendar event template!";
+            if (res.mode === "template") window.open(res.link, "_blank", "noopener");
+            renderDeadlines();
+          } catch (err) {
+            dlStatusEl.textContent = err.message;
+          }
+        });
+        row.querySelector("[data-del]").addEventListener("click", () => {
+          deleteDeadline(dl.id);
+          renderDeadlines();
+        });
+        dlListEl.appendChild(row);
+      }
+    }
+    renderDeadlines();
+
+    deadlinesBtn?.addEventListener("click", () => {
+      deskNotesCard.classList.remove("open");
+      deadlinesCard.classList.toggle("open");
+      if (deadlinesCard.classList.contains("open")) renderDeadlines();
+    });
+    closeDeadlines?.addEventListener("click", () => deadlinesCard.classList.remove("open"));
+
+    document.getElementById("dl-add-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      try {
+        addDeadline({
+          title: document.getElementById("dl-title").value,
+          dueIso: dlDueInput.value,
+          prepMins: Number(document.getElementById("dl-prep").value) || 25,
+          course: "Tracked Deadline"
+        });
+        document.getElementById("dl-title").value = "";
+        dlStatusEl.textContent = "Deadline added. Click '+ GCal' on any item to push to Google Calendar.";
+        renderDeadlines();
+      } catch (err) {
+        dlStatusEl.textContent = err.message;
+      }
+    });
+
+    document.getElementById("dl-sync-gcal-btn")?.addEventListener("click", async () => {
+      const cid = dlClientInput?.value.trim() || "";
+      if (cid) setSavedGoogleClientId(cid);
+      dlStatusEl.textContent = "Connecting Google Calendar plugin…";
+      try {
+        const res = await syncGoogleCalendarPlugin({ clientId: cid });
+        dlStatusEl.textContent = res.mode === "google-oauth"
+          ? `Synced ${res.deadlinesSynced} deadlines from live Google Calendar!`
+          : `Google Calendar linked locally (${res.deadlinesSynced} deadlines active). Add Client ID above for live OAuth.`;
+        renderDeadlines();
+        renderDeskTasks();
+      } catch (err) {
+        dlStatusEl.textContent = err.message;
+      }
+    });
+
+    document.getElementById("dl-ics-input")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      const imported = importIcsCalendarText(text, { importAllFutureAsDeadlines: true });
+      dlStatusEl.textContent = `Imported ${imported.deadlinesAdded} deadline(s) & ${imported.todayCount} event(s) from .ics!`;
+      e.target.value = "";
+      renderDeadlines();
+    });
+
+    document.getElementById("dl-fix-sched-btn")?.addEventListener("click", () => {
+      const events = JSON.parse(localStorage.getItem("studly_calendar_events") || "null") || undefined;
+      const { fixedTasks } = fixScheduleAroundCalendar(events, 25);
+      dlStatusEl.textContent = `Scheduled ${fixedTasks.length} Pomodoro prep blocks around open calendar gaps!`;
+      renderDeskTasks();
+    });
+
+    document.getElementById("dl-export-ics-btn")?.addEventListener("click", () => {
+      const tasks = JSON.parse(localStorage.getItem("studly_tasks") || "[]");
+      downloadScheduleIcs(tasks, getDeadlines());
+      dlStatusEl.textContent = "Downloaded studly-calendar-deadlines.ics!";
+    });
+
+    try {
+      const auth = window.studlyGetSession?.();
+      const prof = JSON.parse(localStorage.getItem("studly_profile") || "null");
+      if (auth?.isGuest && signInLink) {
+        signInLink.textContent = "Temp Guest →";
+      } else if (auth?.name && signInLink) {
+        signInLink.textContent = auth.calendarLinked ? `${auth.name} · Cal Linked →` : `${auth.name} →`;
+      } else if (prof?.name && signInLink) {
+        signInLink.textContent = `${prof.name} →`;
+      }
+    } catch (_) {}
+
+    document.getElementById("logout-btn")?.addEventListener("click", () => {
+      window.studlyLogout?.();
+    });
+    const moodBtn = document.getElementById("mood-btn");
+    const chainBtn = document.getElementById("chain-btn");
+    const topPills = document.getElementById("top-pills");
+
+    function applyMood(m) {
+      const resolved = hero.setLightingMood(m);
+      moodBtn.textContent = `Light: ${resolved[0].toUpperCase()}${resolved.slice(1)}`;
+      if (resolved === "night") {
+        document.body.style.background = "radial-gradient(circle at 28% 22%, #191618 0%, #0d0f14 52%, #07080a 100%)";
+      } else if (resolved === "golden") {
+        document.body.style.background = "radial-gradient(circle at 28% 22%, #3a2618 0%, #1b1615 50%, #0f0d0c 100%)";
+      } else {
+        document.body.style.background = "radial-gradient(circle at 28% 22%, #2a241d 0%, #16181a 48%, #0d0f11 100%)";
+      }
+    }
+
+    moodBtn.addEventListener("click", () => {
+      moodIdx = (moodIdx + 1) % moods.length;
+      applyMood(moods[moodIdx]);
+    });
+
+    chainBtn.addEventListener("click", () => {
+      autoChain = !autoChain;
+      chainBtn.textContent = `Auto-Chain: ${autoChain ? "On" : "Off"}`;
+    });
+
+    try {
+      const prefs = JSON.parse(localStorage.getItem("studly_desk_prefs") || "{}");
+      if (typeof prefs.is24h === "boolean") clock24h = prefs.is24h;
+      if (typeof prefs.opacity === "number") bgClockWrap.style.opacity = String(prefs.opacity);
+      if (prefs.zen) {
+        pillEl.classList.add("zen-hidden");
+        musicWrap.classList.add("zen-hidden");
+        document.getElementById("top-bar")?.classList.add("zen-hidden");
+      }
+      const pendingMins = localStorage.getItem("studly_pending_timer");
+      if (pendingMins !== null) {
+        localStorage.removeItem("studly_pending_timer");
+        hero.convertToPomodoro(Number(pendingMins) || 25);
+      }
+    } catch (_) {}
+
+    hero.onAlarmChange({
+      onStart: () => {
+        alarm.start();
+        hero.triggerPenCheck();
+        if (cyclePhase === "focus") {
+          completedSprints += 1;
+          try {
+            const done = Number(localStorage.getItem("studly_done") || "0") + 1;
+            localStorage.setItem("studly_done", String(done));
+          } catch (_) {}
+        }
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification("Studly Timer Finished", {
+            body: cyclePhase === "focus" ? "Sprint complete! Time for a break." : "Break over! Ready for your next sprint."
+          });
+        }
+        syncUi();
+      },
+      onStop: () => {
+        alarm.stop();
+        if (autoChain) {
+          if (cyclePhase === "focus") {
+            cyclePhase = "break";
+            hero.setCyclePhase("break");
+            const breakMins = completedSprints % 4 === 0 ? 15 : 5;
+            hero.setMinutes(breakMins);
+          } else {
+            cyclePhase = "focus";
+            hero.setCyclePhase("focus");
+            hero.setMinutes(25);
+          }
+        }
+        syncUi();
+      }
+    });
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.target.set(0.02, 0.24, 0.04);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 1.05;
+    controls.maxDistance = 6.5;
+    controls.maxPolarAngle = Math.PI * 0.485;
+    controls.update();
+
+    const camPresets = {
+      overview: { pos: new THREE.Vector3(0.32, 1.04, 2.86), target: new THREE.Vector3(0.02, 0.24, 0.04) },
+      tomato: { pos: new THREE.Vector3(0.18, 0.62, 1.48), target: new THREE.Vector3(-0.06, 0.34, 0.20) },
+      notebook: { pos: new THREE.Vector3(1.18, 1.15, 1.55), target: new THREE.Vector3(0.95, 0.10, -0.10) },
+      top: { pos: new THREE.Vector3(0.02, 3.65, 0.12), target: new THREE.Vector3(0.02, 0.10, 0.04) }
+    };
+    let camLerp = null;
+    document.querySelectorAll("[data-cam]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = camPresets[btn.dataset.cam];
+        if (p) camLerp = { pos: p.pos.clone(), target: p.target.clone(), t: 0 };
+      });
+    });
+
+    // Inline Desk Checklist card when tapping Notebook or Pen
+    const deskNotesCard = document.getElementById("desk-notes-card");
+    const deskTaskList = document.getElementById("desk-task-list");
+    function renderDeskTasks() {
+      const tasks = JSON.parse(localStorage.getItem("studly_tasks") || "[]");
+      deskTaskList.innerHTML = tasks.length
+        ? ""
+        : `<span style="color:#9aa2ad;font-size:12px;">No tasks yet. Add in Study Menu.</span>`;
+      for (const t of tasks) {
+        const lbl = document.createElement("label");
+        lbl.style.cssText = "display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;";
+        lbl.innerHTML = `<input type="checkbox" ${t.done ? "checked" : ""} /> <span style="${t.done ? "text-decoration:line-through;opacity:0.55;" : ""}">${t.title} (${t.mins}m)</span>`;
+        lbl.querySelector("input").addEventListener("change", (e) => {
+          t.done = e.target.checked;
+          localStorage.setItem("studly_tasks", JSON.stringify(tasks));
+          if (t.done) hero.triggerPenCheck();
+          renderDeskTasks();
+        });
+        deskTaskList.appendChild(lbl);
+      }
+    }
+    document.getElementById("close-desk-notes").addEventListener("click", () => {
+      deskNotesCard.classList.remove("open");
+    });
+
+    // First-visit Onboarding Tour
+    const tourPill = document.getElementById("tour-pill");
+    const tourText = document.getElementById("tour-text");
+    const tourNext = document.getElementById("tour-next");
+    const tourSteps = [
+      "1/3: Tap the tomato to convert it into a Pomodoro, then scroll or drag it to wind.",
+      "2/3: Tap the espresso glass to sip, or tap the notebook for your Desk Checklist.",
+      "3/3: Layer Rain + 40 Hz Gamma in Focus Music, or switch Morning / Golden / Night light."
+    ];
+    let tourIdx = 0;
+    if (!localStorage.getItem("studly_tour_done")) {
+      tourPill.classList.add("open");
+    }
+    tourNext.addEventListener("click", () => {
+      tourIdx += 1;
+      if (tourIdx >= tourSteps.length) {
+        tourPill.classList.remove("open");
+        localStorage.setItem("studly_tour_done", "1");
+      } else {
+        tourText.textContent = tourSteps[tourIdx];
+        if (tourIdx === tourSteps.length - 1) tourNext.textContent = "Got it";
+      }
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    let hoveringTomato = false;
+    let pointerDownPos = null;
+    let twistingTomato = false;
+    let lastTwistX = 0;
+
+    function hitTestObject(obj, clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      return raycaster.intersectObject(obj, true).length > 0;
+    }
+
+    function hitTestTomato(clientX, clientY) {
+      return hitTestObject(objects.pomodoroTimer, clientX, clientY);
+    }
+
+    function formatMinutes(mins) {
+      const totalSec = Math.max(0, Math.round(mins * 60));
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function syncUi() {
+      const st = hero.getState();
+      pillEl.classList.toggle("alarming", Boolean(st.alarming));
+      const phaseLabel = cyclePhase === "break" ? "Break" : "Focus";
+      if (st.alarming) {
+        textEl.textContent = "Time's up! Pomodoro alarm ringing";
+        actionBtn.textContent = "Dismiss Alarm";
+        actionBtn.style.display = "inline-block";
+        canvas.style.cursor = hoveringTomato ? "pointer" : "grab";
+        document.title = "Time's up! — Studly";
+      } else if (st.mode === "tomato") {
+        textEl.textContent = "Tap the tomato to begin a Pomodoro";
+        actionBtn.style.display = "none";
+        canvas.style.cursor = hoveringTomato ? "pointer" : "grab";
+        document.title = "Studly — 3D Pomodoro Desk";
+      } else {
+        const timeStr = formatMinutes(st.targetMinutes);
+        textEl.textContent = `${phaseLabel} ${timeStr} · ${st.ticking ? "Ticking" : "Paused"} · Drag or scroll tomato`;
+        actionBtn.textContent = st.ticking ? "Pause" : "Start";
+        actionBtn.style.display = "inline-block";
+        canvas.style.cursor = twistingTomato ? "ew-resize" : hoveringTomato ? "ew-resize" : "grab";
+        document.title = `${timeStr} — ${phaseLabel} | Studly`;
+      }
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      alarm.unlock();
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      const st = hero.getState();
+      if (st.mode === "pomodoro" && !st.alarming && hitTestTomato(e.clientX, e.clientY)) {
+        twistingTomato = true;
+        lastTwistX = e.clientX;
+        controls.enabled = false;
+        syncUi();
+      }
+    }, { capture: true });
+
+    window.addEventListener("pointermove", (e) => {
+      if (twistingTomato) {
+        const dx = e.clientX - lastTwistX;
+        lastTwistX = e.clientX;
+        if (Math.abs(dx) > 0) {
+          hero.adjustMinutes(-dx * 0.14);
+          syncUi();
+        }
+        return;
+      }
+      if (e.target === canvas) {
+        hoveringTomato = hitTestTomato(e.clientX, e.clientY);
+        syncUi();
+      }
+    });
+
+    function endPointer(e) {
+      if (twistingTomato) {
+        twistingTomato = false;
+        controls.enabled = true;
+      }
+      if (!pointerDownPos) return;
+      const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      pointerDownPos = null;
+      if (moved > 5 || e.target !== canvas) {
+        syncUi();
+        return;
+      }
+      if (hitTestObject(objects.espressoGlass, e.clientX, e.clientY)) {
+        hero.triggerGlassSip();
+        return;
+      }
+      if (hitTestObject(objects.studyNotebook, e.clientX, e.clientY) || hitTestObject(objects.brassPen, e.clientX, e.clientY)) {
+        renderDeskTasks();
+        deskNotesCard.classList.toggle("open");
+        return;
+      }
+      if (!hitTestTomato(e.clientX, e.clientY)) {
+        syncUi();
+        return;
+      }
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+      }
+      const st = hero.getState();
+      if (st.alarming) hero.stopAlarm();
+      else if (st.mode === "tomato") hero.convertToPomodoro(25);
+      else hero.setTicking(!st.ticking);
+      syncUi();
+    }
+
+    window.addEventListener("pointerup", endPointer);
+    window.addEventListener("pointercancel", endPointer);
+
+    canvas.addEventListener("wheel", (e) => {
+      if (!hitTestTomato(e.clientX, e.clientY)) return;
+      const st = hero.getState();
+      if (st.mode === "pomodoro") {
+        alarm.unlock();
+        e.preventDefault();
+        e.stopPropagation();
+        const rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : e.deltaY;
+        hero.adjustMinutes(-rawDelta * 0.035);
+        syncUi();
+      }
+    }, { capture: true, passive: false });
+
+    actionBtn.addEventListener("click", () => {
+      alarm.unlock();
+      const st = hero.getState();
+      if (st.alarming) hero.stopAlarm();
+      else if (st.mode === "pomodoro") hero.setTicking(!st.ticking);
+      syncUi();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+      const st = hero.getState();
+      if (e.code === "Space") {
+        e.preventDefault();
+        alarm.unlock();
+        if (st.alarming) hero.stopAlarm();
+        else if (st.mode === "tomato") hero.convertToPomodoro(25);
+        else hero.setTicking(!st.ticking);
+        syncUi();
+      } else if (e.code === "ArrowUp" || e.code === "ArrowRight") {
+        if (st.mode === "pomodoro") { hero.adjustMinutes(1); syncUi(); }
+      } else if (e.code === "ArrowDown" || e.code === "ArrowLeft") {
+        if (st.mode === "pomodoro") { hero.adjustMinutes(-1); syncUi(); }
+      } else if (e.key === "m" || e.key === "M") {
+        focusSounds.toggleMute();
+        syncMusicUi();
+      } else if (e.key === "z" || e.key === "Z") {
+        pillEl.classList.toggle("zen-hidden");
+        musicWrap.classList.toggle("zen-hidden");
+        document.getElementById("top-bar")?.classList.toggle("zen-hidden");
+        deadlinesCard?.classList.remove("open");
+      } else if (e.key === "l" || e.key === "L") {
+        moodIdx = (moodIdx + 1) % moods.length;
+        applyMood(moods[moodIdx]);
+      }
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    window.addEventListener("resize", resize);
+    const timer = new THREE.Timer();
+    timer.connect(document);
+    syncUi();
+
+    let lastClockText = "";
+    let lastSubText = "";
+    function updateBgClock(elapsedSec) {
+      const now = new Date();
+      let h = now.getHours();
+      if (!clock24h) h = h % 12 || 12;
+      const hh = String(h).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const nextText = `${hh}:${mm}`;
+      if (nextText !== lastClockText) {
+        lastClockText = nextText;
+        clockDigitsEl.textContent = nextText;
+      }
+
+      const nextDl = getMostUrgentDeadline();
+      const nextSub = nextDl
+        ? `STUDLY · NEXT: ${nextDl.title.toUpperCase().slice(0, 26)} (${getDeadlineCountdown(nextDl.dueIso, now.getTime()).label.toUpperCase()})`
+        : "STUDLY · FOCUS TIME";
+      if (nextSub !== lastSubText) {
+        lastSubText = nextSub;
+        clockSubEl.textContent = nextSub;
+      }
+
+      // Ultra-calm slow ambient hue drift without ticking, pulsing, or blinking
+      const hue = (elapsedSec * 2.5) % 360;
+      const color = `hsl(${hue.toFixed(1)}, 72%, 70%)`;
+      clockDigitsEl.style.color = color;
+      clockSubEl.style.color = color;
+    }
+
+    renderer.setAnimationLoop(() => {
+      timer.update();
+      const dt = timer.getDelta();
+      updateBgClock(timer.getElapsed());
+      if (camLerp) {
+        const a = 1 - Math.exp(-6.5 * dt);
+        camera.position.lerp(camLerp.pos, a);
+        controls.target.lerp(camLerp.target, a);
+        if (camera.position.distanceTo(camLerp.pos) < 0.01) camLerp = null;
+      }
+      hero.update(dt);
+      controls.update();
+      renderer.render(scene, camera);
+      if (hero.getState().ticking) syncUi();
+    });
+  </script>
+</body>
+</html>

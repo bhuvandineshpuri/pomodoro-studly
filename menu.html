@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Studly — 3D Study Studio Hub</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <script src="./src/ui/authGuard.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100vh;
+      background: radial-gradient(circle at 75% 30%, #2b1d17 0%, #121418 55%, #0c0d10 100%);
+      color: #f3f0ea;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      overflow-x: hidden;
+    }
+    #bg-3d {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; cursor: grab;
+    }
+    #bg-3d:active { cursor: grabbing; }
+    .ui {
+      position: relative; z-index: 2; max-width: 680px; padding: 34px 28px 64px; pointer-events: none;
+    }
+    .ui > * { pointer-events: auto; }
+    .nav {
+      display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap; align-items: center;
+    }
+    .pill {
+      text-decoration: none; color: #f3f0ea; font-size: 13px; font-weight: 500;
+      padding: 8px 15px; border-radius: 999px;
+      background: rgba(18, 19, 22, 0.76); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .pill.primary { background: #d42b23; border-color: #d42b23; color: #fff; }
+    h1 { margin: 0 0 6px; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
+    .lead { margin: 0 0 22px; font-size: 14px; color: #a7afb9; }
+    .hub-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
+    }
+    .hub-card {
+      text-decoration: none; color: inherit;
+      background: rgba(18, 20, 24, 0.78); backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 16px;
+      padding: 18px; display: flex; flex-direction: column; gap: 6px;
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
+    }
+    .hub-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(212, 43, 35, 0.65);
+      background: rgba(26, 28, 34, 0.86);
+    }
+    .hub-card.wide { grid-column: span 2; }
+    .hub-tag {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #f59c92;
+    }
+    .hub-title { font-size: 17px; font-weight: 600; color: #fff; }
+    .hub-desc { font-size: 13px; color: #9aa2ad; line-height: 1.45; }
+    @media (max-width: 680px) {
+      .hub-grid { grid-template-columns: 1fr; }
+      .hub-card.wide { grid-column: span 1; }
+    }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <canvas id="bg-3d"></canvas>
+  <main class="ui">
+    <nav class="nav">
+      <a class="pill primary" href="./index.html">&larr; 3D Pomodoro Desk</a>
+      <a class="pill" href="./login.html">Student Profile</a>
+    </nav>
+
+    <h1>Studly Studio Hub</h1>
+    <p class="lead" id="greeting">Each study tool lives in its own interactive 3D space. Drag the background to orbit.</p>
+
+    <div class="hub-grid">
+      <a class="hub-card wide" href="./planner.html">
+        <span class="hub-tag">3D Pomodoro, Calendar &amp; Routine</span>
+        <span class="hub-title">Study Plan, Deadlines &amp; Routine Decider &rarr;</span>
+        <span class="hub-desc">Connect Google Calendar, track upcoming deadlines, auto-schedule around classes, and launch onto the 3D tomato.</span>
+      </a>
+
+      <a class="hub-card" href="./materials.html">
+        <span class="hub-tag">3D Linen Notebook</span>
+        <span class="hub-title">Study Material Vault &rarr;</span>
+        <span class="hub-desc">Upload PDFs, slides, images, and text notes with instant preview.</span>
+      </a>
+
+      <a class="hub-card" href="./flashcards.html">
+        <span class="hub-tag">3D Flip Cards</span>
+        <span class="hub-title">Flashcard Recall &rarr;</span>
+        <span class="hub-desc">Flip 3D active-recall cards and build your custom Q&amp;A deck.</span>
+      </a>
+
+      <a class="hub-card" href="./notes.html">
+        <span class="hub-tag">3D Brass Pen</span>
+        <span class="hub-title">Scratchpad &amp; Deadlines &rarr;</span>
+        <span class="hub-desc">Auto-saved study notes and synced exam deadline tracker.</span>
+      </a>
+
+      <a class="hub-card" href="./stats.html">
+        <span class="hub-tag">3D Studio Trio</span>
+        <span class="hub-title">Stats, Breaks &amp; Export &rarr;</span>
+        <span class="hub-desc">Daily focus goal, streak, break ideas, clock settings, and Markdown export.</span>
+      </a>
+    </div>
+  </main>
+
+  <script type="module">
+    import { createStudio3D } from "./src/ui/studio3d.js";
+    createStudio3D(document.getElementById("bg-3d"), { focus: "all" });
+
+    try {
+      const p = JSON.parse(localStorage.getItem("studly_profile") || "null");
+      if (p?.name) {
+        document.getElementById("greeting").textContent =
+          `Welcome, ${p.name} (Age ${p.age}) — choose an interactive 3D studio interface below.`;
+      }
+    } catch (_) {}
+  </script>
+</body>
+</html>

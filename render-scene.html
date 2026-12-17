@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Scene 6-View GPU Renderer</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #141618; }
+    canvas { display: block; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+<script type="module">
+import * as THREE from "three";
+import { createHeroScene } from "/src/scene.js";
+
+const width = 1280;
+const height = 800;
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: "high-performance",
+  preserveDrawingBuffer: true
+});
+renderer.setSize(width, height, false);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const hero = await createHeroScene();
+const { scene, camera, lightInfo } = hero;
+camera.aspect = width / height;
+camera.updateProjectionMatrix();
+
+const target = new THREE.Vector3(0.02, 0.24, 0.04);
+
+const viewConfigs = {
+  best:  { pos: [0.32, 1.04, 2.86], target: [0.02, 0.24, 0.04], fov: 32 },
+  front: { pos: [0.00, 0.62, 3.10], target: [0.00, 0.22, 0.02], fov: 32 },
+  back:  { pos: [0.00, 0.72, -3.10], target: [0.00, 0.22, 0.02], fov: 32 },
+  left:  { pos: [-3.25, 0.72, 0.12], target: [0.00, 0.22, 0.02], fov: 32 },
+  right: { pos: [3.25, 0.72, 0.12], target: [0.00, 0.22, 0.02], fov: 32 },
+  top:   { pos: [0.00, 3.85, 0.08], target: [0.00, 0.10, 0.02], fov: 34 },
+  closeup_tomato: { pos: [0.16, 0.56, 1.38], target: [-0.06, 0.34, 0.20], fov: 30 },
+  closeup_glass:  { pos: [-0.42, 0.62, 1.12], target: [-0.92, 0.30, -0.24], fov: 30 }
+};
+
+window.renderSceneView = (name) => {
+  const isPomodoro = name === "best_pomodoro";
+  const cfgName = isPomodoro ? "best" : name;
+  const cfg = viewConfigs[cfgName];
+  if (!cfg) throw new Error("Unknown view: " + name);
+  hero.setPomodoroMixImmediate(isPomodoro ? 1 : 0, 25);
+  camera.fov = cfg.fov;
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  camera.position.set(...cfg.pos);
+  camera.lookAt(...cfg.target);
+  camera.updateMatrixWorld(true);
+  renderer.render(scene, camera);
+};
+
+window.__lightInfo = lightInfo;
+window.__sceneReady = true;
+</script>
+</body>
+</html>

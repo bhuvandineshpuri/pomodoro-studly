@@ -1,0 +1,25 @@
+{
+  "name": "studly-pomodoro",
+  "version": "1.0.0",
+  "description": "Studly — Photoreal 3D Pomodoro Tomato study desk, focus audio, wake lock, and Google Calendar deadline tracker.",
+  "main": "scripts/serve-review.mjs",
+  "scripts": {
+    "dev": "node scripts/serve-review.mjs",
+    "build": "node scripts/build-dist.mjs",
+    "preview": "SERVE_DIR=dist node scripts/serve-review.mjs",
+    "test": "node scripts/debug-verify.mjs"
+  },
+  "keywords": [
+    "threejs",
+    "pomodoro",
+    "study",
+    "google-calendar"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "playwright": "^1.66.0",
+    "three": "^0.186.0"
+  }
+}

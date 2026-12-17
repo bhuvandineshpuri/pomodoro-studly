@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Studly — Notes &amp; Exam Countdown</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <script src="./src/ui/authGuard.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100vh;
+      background: radial-gradient(circle at 75% 28%, #2a2417 0%, #121418 55%, #0c0d10 100%);
+      color: #f3f0ea;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      overflow-x: hidden;
+    }
+    #bg-3d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; cursor: grab; }
+    .ui { position: relative; z-index: 2; max-width: 600px; padding: 32px 28px 60px; pointer-events: none; }
+    .ui > * { pointer-events: auto; }
+    .nav { display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap; }
+    .pill {
+      text-decoration: none; color: #f3f0ea; font-size: 13px; font-weight: 500;
+      padding: 8px 15px; border-radius: 999px;
+      background: rgba(18, 19, 22, 0.76); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .pill.primary { background: #d42b23; border-color: #d42b23; color: #fff; }
+    .card {
+      background: rgba(18, 20, 24, 0.80); backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 16px;
+      padding: 20px; margin-bottom: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .muted { margin: 0 0 14px; font-size: 13px; color: #9aa2ad; }
+    textarea, input {
+      width: 100%; background: rgba(10, 11, 14, 0.8); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 9px; color: #f3f0ea; padding: 10px 12px; font-size: 13px; font-family: inherit; outline: none;
+    }
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    .btn {
+      border: 1px solid rgba(255,255,255,0.16); background: #d42b23;
+      color: #fff; border-radius: 9px; padding: 9px 14px; font-size: 13px; cursor: pointer;
+    }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <canvas id="bg-3d"></canvas>
+  <main class="ui">
+    <nav class="nav">
+      <a class="pill" href="./menu.html">&larr; Studio Hub</a>
+      <a class="pill primary" href="./index.html">3D Pomodoro Desk</a>
+    </nav>
+
+    <div class="card">
+      <h1>Quick Study Scratchpad</h1>
+      <p class="muted">Auto-saved formulas, summaries, and questions beside your 3D brass pen.</p>
+      <textarea id="scratchpad" rows="8" placeholder="Write your study notes here..."></textarea>
+      <div id="note-count" class="muted" style="margin-top: 8px; margin-bottom: 0;">0 words · Auto-saved</div>
+    </div>
+
+    <div class="card">
+      <h1>Exam Countdown</h1>
+      <p class="muted">Track your upcoming deadline.</p>
+      <input id="exam-name" type="text" placeholder="Exam / Deadline name" />
+      <div class="row">
+        <input id="exam-date" type="date" />
+        <button class="btn" id="save-exam-btn">Track</button>
+        <button class="btn" id="exam-gcal-btn" style="background:rgba(255,255,255,0.08);">+ GCal</button>
+      </div>
+      <div id="exam-status" style="margin-top: 10px; font-size: 14px; color: #f7b2a8;"></div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { createStudio3D } from "./src/ui/studio3d.js";
+    import { addDeadline, getDeadlines, getDeadlineCountdown, pushDeadlineToGoogleCalendar } from "./src/ui/googleCalendarSync.js";
+    createStudio3D(document.getElementById("bg-3d"), { focus: "pen" });
+
+    const pad = document.getElementById("scratchpad");
+    const countEl = document.getElementById("note-count");
+    pad.value = localStorage.getItem("studly_notes") || "";
+    const update = () => {
+      const w = pad.value.trim() ? pad.value.trim().split(/\s+/).length : 0;
+      countEl.textContent = `${w} word(s) · Auto-saved`;
+    };
+    update();
+    pad.addEventListener("input", () => { localStorage.setItem("studly_notes", pad.value); update(); });
+
+    const examStatus = document.getElementById("exam-status");
+    function renderExam() {
+      const active = getDeadlines().filter((d) => !d.done);
+      if (!active.length) {
+        const saved = JSON.parse(localStorage.getItem("studly_exam") || "null");
+        if (!saved?.date) { examStatus.textContent = "No deadline set yet."; return; }
+        const diff = Math.ceil((new Date(saved.date) - new Date()) / (1000 * 60 * 60 * 24));
+        examStatus.textContent = diff >= 0 ? `${saved.name}: ${diff} day(s) remaining` : `${saved.name}: passed`;
+        return;
+      }
+      examStatus.innerHTML = active.slice(0, 3).map((d) => {
+        const cd = getDeadlineCountdown(d.dueIso);
+        return `<div>• <strong>${d.title.replace(/[&<>]/g, "")}</strong> — ${cd.label}</div>`;
+      }).join("");
+    }
+    renderExam();
+    document.getElementById("save-exam-btn").addEventListener("click", () => {
+      const name = document.getElementById("exam-name").value.trim() || "Upcoming Exam";
+      const date = document.getElementById("exam-date").value;
+      if (!date) return;
+      addDeadline({ title: name, dueIso: `${date}T09:00`, course: "Exam", prepMins: 25 });
+      localStorage.setItem("studly_exam", JSON.stringify({ name, date }));
+      renderExam();
+    });
+    document.getElementById("exam-gcal-btn").addEventListener("click", async () => {
+      const latest = getDeadlines().find((d) => !d.done);
+      if (!latest) return;
+      const res = await pushDeadlineToGoogleCalendar(latest);
+      if (res.mode === "template") window.open(res.link, "_blank", "noopener");
+      else examStatus.textContent = `Pushed "${latest.title}" to Google Calendar!`;
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Studly Login Video Recorder</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #111315; }
+    canvas { display: block; width: 1280px; height: 800px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+<script type="module">
+import * as THREE from "three";
+import { createHeroScene } from "/src/scene.js";
+
+const width = 1280;
+const height = 800;
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: "high-performance",
+  preserveDrawingBuffer: true
+});
+renderer.setSize(width, height, false);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const hero = await createHeroScene();
+const { scene, camera } = hero;
+camera.aspect = width / height;
+camera.fov = 32;
+camera.updateProjectionMatrix();
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function renderChoreographyFrame(tNorm) {
+  // 10-second seamless loop choreography (tNorm in [0, 1))
+  const angle = tNorm * Math.PI * 2;
+  const camX = 0.24 + Math.sin(angle) * 0.24;
+  const camY = 1.02 + Math.cos(angle) * 0.06;
+  const camZ = 2.84 - Math.sin(angle * 0.5) * 0.16;
+  camera.position.set(camX, camY, camZ);
+  camera.lookAt(0.02, 0.25, 0.04);
+
+  // Convert tomato -> Pomodoro at 2.0s..3.2s, wind 15 -> 25 at 3.5s..5.5s,
+  // hold & tick at 5.5s..8.2s, reset smoothly 8.4s..9.6s for clean loop
+  const mixIn = smoothstep(0.18, 0.30, tNorm);
+  const mixOut = smoothstep(0.84, 0.96, tNorm);
+  const mix = mixIn * (1 - mixOut);
+
+  const wind = smoothstep(0.34, 0.56, tNorm);
+  const mins = 15 + 10 * wind; // winds cleanly from 15 to 25
+
+  hero.setPomodoroMixImmediate(mix, mins);
+  hero.update(0.016);
+  renderer.render(scene, camera);
+}
+
+// Warm up shaders before recording
+renderChoreographyFrame(0);
+renderChoreographyFrame(0.5);
+renderChoreographyFrame(0);
+
+window.recordStudlyVideo = async (durationMs = 9500, fps = 30) => {
+  const canvas = renderer.domElement;
+  const stream = canvas.captureStream(fps);
+  const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+    ? "video/webm;codecs=vp9"
+    : "video/webm;codecs=vp8";
+
+  const chunks = [];
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: 6_000_000
+  });
+
+  const done = new Promise((resolve) => {
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    recorder.onstop = async () => {
+      const blob = new Blob(chunks, { type: mimeType });
+      const buf = await blob.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = "";
+      const step = 0x8000;
+      for (let i = 0; i < bytes.length; i += step) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+      }
+      resolve(btoa(bin));
+    };
+  });
+
+  recorder.start(250);
+  const start = performance.now();
+
+  await new Promise((resolveLoop) => {
+    function tick(now) {
+      const elapsed = now - start;
+      const tNorm = Math.min(1, elapsed / durationMs);
+      renderChoreographyFrame(tNorm);
+      if (elapsed < durationMs) {
+        requestAnimationFrame(tick);
+      } else {
+        resolveLoop();
+      }
+    }
+    requestAnimationFrame(tick);
+  });
+
+  recorder.stop();
+  return await done;
+};
+
+window.__recorderReady = true;
+</script>
+</body>
+</html>

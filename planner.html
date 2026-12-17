@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Studly — Study Plan &amp; Routine Decider</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <script src="./src/ui/authGuard.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100vh;
+      background: radial-gradient(circle at 75% 28%, #2a1d19 0%, #121418 55%, #0c0d10 100%);
+      color: #f3f0ea;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      overflow-x: hidden;
+    }
+    #bg-3d {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; cursor: grab;
+    }
+    #bg-3d:active { cursor: grabbing; }
+    .ui {
+      position: relative; z-index: 2; max-width: 620px; padding: 32px 28px 60px; pointer-events: none;
+    }
+    .ui > * { pointer-events: auto; }
+    .nav { display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap; }
+    .pill {
+      text-decoration: none; color: #f3f0ea; font-size: 13px; font-weight: 500;
+      padding: 8px 15px; border-radius: 999px;
+      background: rgba(18, 19, 22, 0.76); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .pill.primary { background: #d42b23; border-color: #d42b23; color: #fff; }
+    .card {
+      background: rgba(18, 20, 24, 0.80); backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 16px;
+      padding: 20px; margin-bottom: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .muted { margin: 0 0 16px; font-size: 13px; color: #9aa2ad; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    input, select {
+      width: 100%; background: rgba(10, 11, 14, 0.8); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 9px; color: #f3f0ea; padding: 9px 11px; font-size: 13px; outline: none;
+    }
+    .btn {
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08);
+      color: #fff; border-radius: 9px; padding: 9px 13px; font-size: 13px; cursor: pointer; white-space: nowrap;
+    }
+    .btn.primary { background: #d42b23; border-color: #d42b23; }
+    .list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,0.28);
+      border: 1px solid rgba(255,255,255,0.07); font-size: 13px;
+    }
+    .item.done span { text-decoration: line-through; opacity: 0.55; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <canvas id="bg-3d"></canvas>
+  <main class="ui">
+    <nav class="nav">
+      <a class="pill" href="./menu.html">&larr; Studio Hub</a>
+      <a class="pill primary" href="./index.html">3D Pomodoro Desk</a>
+    </nav>
+
+    <div class="card">
+      <h1>Google Calendar Deadlines</h1>
+      <p class="muted">Plug in Google Calendar (OAuth or .ics) to track upcoming deadlines &amp; auto-schedule prep blocks before due dates.</p>
+      <div class="row" style="margin-bottom:8px;flex-wrap:wrap;">
+        <button class="btn primary" id="gcal-sync-btn" style="flex:1;">Sync Google Calendar</button>
+        <label class="btn" style="cursor:pointer;">Import .ics<input id="gcal-ics-file" type="file" accept=".ics,text/calendar" style="display:none;" /></label>
+        <button class="btn" id="ics-cal-btn">Export .ics</button>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <input id="gcal-client-id" type="text" placeholder="Optional Google OAuth Client ID (for live 2-way sync)" />
+      </div>
+      <div class="row">
+        <input id="dl-name" type="text" placeholder="Deadline (e.g. Organic Chem Exam)" />
+        <input id="dl-due" type="datetime-local" style="width:185px;" />
+        <button class="btn primary" id="dl-add-btn">Track</button>
+      </div>
+      <div id="dl-status" class="muted" style="margin:8px 0 0;"></div>
+      <div class="list" id="dl-list"></div>
+    </div>
+
+    <div class="card">
+      <h1>Study Plan Organizer</h1>
+      <p class="muted">Plan your sprints and load any block straight onto your 3D Pomodoro tomato.</p>
+      <div class="row">
+        <input id="task-title" type="text" placeholder="Add study task (e.g. Calculus Ch. 4)" />
+        <select id="task-mins" style="width: 90px;">
+          <option value="15">15m</option>
+          <option value="25" selected>25m</option>
+          <option value="45">45m</option>
+          <option value="60">60m</option>
+        </select>
+        <button class="btn primary" id="add-task-btn">Add</button>
+      </div>
+      <div class="list" id="task-list"></div>
+    </div>
+
+    <div class="card">
+      <h1>Studly Routine Decider</h1>
+      <p class="muted">Tell Studly how you feel and what you are studying.</p>
+      <div class="row" style="margin-bottom: 10px;">
+        <select id="energy-select">
+          <option value="high">High Energy</option>
+          <option value="medium" selected>Steady Energy</option>
+          <option value="low">Low / Tired</option>
+        </select>
+        <select id="subject-select">
+          <option value="math">Problem Solving</option>
+          <option value="reading">Dense Reading</option>
+          <option value="review">Flashcard Review</option>
+        </select>
+        <select id="horizon-select" style="width: 110px;">
+          <option value="60">1 hr</option>
+          <option value="120" selected>2 hrs</option>
+          <option value="180">3 hrs</option>
+          <option value="240">4 hrs</option>
+        </select>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="decide-btn" style="flex: 1;">Decide &amp; Launch</button>
+        <button class="btn" id="schedule-btn" style="flex: 1;">Generate Multi-Block Plan</button>
+      </div>
+      <div class="row" style="margin-top: 8px;">
+        <button class="btn" id="fix-cal-btn" style="flex: 1;">Fix Around Google Calendar &amp; Deadlines</button>
+      </div>
+      <div id="decided-output" class="muted" style="margin-top: 10px; margin-bottom: 0;"></div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { createStudio3D } from "./src/ui/studio3d.js";
+    import {
+      fixScheduleAroundCalendar,
+      downloadScheduleIcs,
+      getDeadlines,
+      addDeadline,
+      toggleDeadlineDone,
+      deleteDeadline,
+      getDeadlineCountdown,
+      syncGoogleCalendarPlugin,
+      pushDeadlineToGoogleCalendar,
+      importIcsCalendarText,
+      getSavedGoogleClientId,
+      setSavedGoogleClientId
+    } from "./src/ui/googleCalendarSync.js";
+    createStudio3D(document.getElementById("bg-3d"), { focus: "pomodoro" });
+
+    const defaultTasks = [
+      { id: 1, title: "Review core concepts", mins: 25, done: false },
+      { id: 2, title: "Practice 5 timed problems", mins: 15, done: false }
+    ];
+    let tasks = JSON.parse(localStorage.getItem("studly_tasks") || "null") || defaultTasks;
+    const listEl = document.getElementById("task-list");
+
+    const clientIdInput = document.getElementById("gcal-client-id");
+    const dlDueEl = document.getElementById("dl-due");
+    const dlStatusEl = document.getElementById("dl-status");
+    const dlListEl = document.getElementById("dl-list");
+    clientIdInput.value = getSavedGoogleClientId();
+    if (!dlDueEl.value) {
+      const def = new Date(Date.now() + 86400000);
+      dlDueEl.value = `${def.getFullYear()}-${String(def.getMonth() + 1).padStart(2, "0")}-${String(def.getDate()).padStart(2, "0")}T17:00`;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function launch(mins) {
+      localStorage.setItem("studly_pending_timer", String(mins));
+      window.location.href = "./index.html";
+    }
+
+    function renderDeadlines() {
+      const items = getDeadlines();
+      dlListEl.innerHTML = items.length ? "" : `<span class="muted" style="margin:0;">No deadlines tracked yet.</span>`;
+      for (const dl of items) {
+        const cd = getDeadlineCountdown(dl.dueIso);
+        const row = document.createElement("div");
+        row.className = `item ${dl.done ? "done" : ""}`;
+        row.innerHTML = `
+          <label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;">
+            <input type="checkbox" style="width:auto;" ${dl.done ? "checked" : ""} />
+            <span>${escapeHtml(dl.title)} · <strong>${dl.done ? "Done" : cd.label}</strong></span>
+          </label>
+          <button class="btn" data-prep="${dl.prepMins || 25}">Prep</button>
+          <button class="btn" data-gcal>+ GCal</button>
+          <button class="btn" data-del>&times;</button>
+        `;
+        row.querySelector("input").addEventListener("change", () => { toggleDeadlineDone(dl.id); renderDeadlines(); });
+        row.querySelector("[data-prep]").addEventListener("click", () => launch(dl.prepMins || 25));
+        row.querySelector("[data-gcal]").addEventListener("click", async () => {
+          const res = await pushDeadlineToGoogleCalendar(dl);
+          dlStatusEl.textContent = res.mode === "api" ? `Saved "${dl.title}" to Google Calendar!` : "Opened Google Calendar event template!";
+          if (res.mode === "template") window.open(res.link, "_blank", "noopener");
+        });
+        row.querySelector("[data-del]").addEventListener("click", () => { deleteDeadline(dl.id); renderDeadlines(); });
+        dlListEl.appendChild(row);
+      }
+    }
+    renderDeadlines();
+
+    document.getElementById("dl-add-btn").addEventListener("click", () => {
+      try {
+        addDeadline({ title: document.getElementById("dl-name").value, dueIso: dlDueEl.value, prepMins: 25 });
+        document.getElementById("dl-name").value = "";
+        dlStatusEl.textContent = "Deadline added & tracked.";
+        renderDeadlines();
+      } catch (err) {
+        dlStatusEl.textContent = err.message;
+      }
+    });
+
+    document.getElementById("gcal-sync-btn").addEventListener("click", async () => {
+      const cid = clientIdInput.value.trim();
+      if (cid) setSavedGoogleClientId(cid);
+      dlStatusEl.textContent = "Syncing Google Calendar…";
+      try {
+        const res = await syncGoogleCalendarPlugin({ clientId: cid });
+        dlStatusEl.textContent = res.mode === "google-oauth"
+          ? `Synced ${res.deadlinesSynced} deadlines from live Google Calendar!`
+          : `Google Calendar linked locally (${res.deadlinesSynced} deadlines). Enter Client ID for live OAuth.`;
+        renderDeadlines();
+      } catch (err) {
+        dlStatusEl.textContent = err.message;
+      }
+    });
+
+    document.getElementById("gcal-ics-file").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const res = importIcsCalendarText(await file.text(), { importAllFutureAsDeadlines: true });
+      dlStatusEl.textContent = `Imported ${res.deadlinesAdded} deadline(s) & ${res.todayCount} event(s) from .ics!`;
+      e.target.value = "";
+      renderDeadlines();
+    });
+
+    function render() {
+      localStorage.setItem("studly_tasks", JSON.stringify(tasks));
+      listEl.innerHTML = "";
+      for (const t of tasks) {
+        const row = document.createElement("div");
+        row.className = `item ${t.done ? "done" : ""}`;
+        row.innerHTML = `
+          <label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;">
+            <input type="checkbox" style="width:auto;" ${t.done ? "checked" : ""} />
+            <span>${t.title} (${t.mins}m)</span>
+          </label>
+          <button class="btn" data-load="${t.mins}">Load</button>
+          <button class="btn" data-del="${t.id}">&times;</button>
+        `;
+        row.querySelector("input").addEventListener("change", (e) => { t.done = e.target.checked; render(); });
+        row.querySelector("[data-load]").addEventListener("click", () => launch(t.mins));
+        row.querySelector("[data-del]").addEventListener("click", () => { tasks = tasks.filter((x) => x.id !== t.id); render(); });
+        listEl.appendChild(row);
+      }
+    }
+    render();
+
+    document.getElementById("add-task-btn").addEventListener("click", () => {
+      const titleEl = document.getElementById("task-title");
+      const title = titleEl.value.trim();
+      if (!title) return;
+      tasks.push({ id: Date.now(), title, mins: Number(document.getElementById("task-mins").value), done: false });
+      titleEl.value = "";
+      render();
+    });
+
+    function computeRoutine() {
+      const e = document.getElementById("energy-select").value;
+      const s = document.getElementById("subject-select").value;
+      let mins = 25, brk = 5, label = "Focus Block";
+      if (e === "high" && s === "reading") { mins = 45; brk = 10; label = "Deep Reading"; }
+      else if (e === "low") { mins = 15; brk = 5; label = "Gentle Sprint"; }
+      else if (s === "math") { mins = 30; brk = 5; label = "Problem Solving"; }
+      return { mins, brk, label };
+    }
+
+    document.getElementById("decide-btn").addEventListener("click", () => {
+      const { mins, brk, label } = computeRoutine();
+      document.getElementById("decided-output").textContent = `Recommended: ${mins}m ${label} + ${brk}m Break — launching…`;
+      setTimeout(() => launch(mins), 450);
+    });
+
+    document.getElementById("schedule-btn").addEventListener("click", () => {
+      const { mins, brk, label } = computeRoutine();
+      const totalMins = Number(document.getElementById("horizon-select").value);
+      const blocks = Math.max(1, Math.floor(totalMins / (mins + brk)));
+      for (let i = 1; i <= blocks; i++) {
+        tasks.push({ id: Date.now() + i, title: `${label} #${i}`, mins, done: false });
+      }
+      render();
+      document.getElementById("decided-output").textContent =
+        `Added ${blocks} × ${mins}m ${label} blocks (${brk}m breaks) to your Study Plan!`;
+    });
+
+    document.getElementById("fix-cal-btn").addEventListener("click", () => {
+      const { mins } = computeRoutine();
+      const events = JSON.parse(localStorage.getItem("studly_calendar_events") || "null") || undefined;
+      const { fixedTasks } = fixScheduleAroundCalendar(events, mins);
+      tasks = fixedTasks;
+      render();
+      document.getElementById("decided-output").textContent =
+        `Fixed ${fixedTasks.length} Pomodoro blocks into open Google Calendar gaps!`;
+    });
+
+    document.getElementById("ics-cal-btn").addEventListener("click", () => {
+      downloadScheduleIcs(tasks, getDeadlines());
+      dlStatusEl.textContent = "Downloaded studly-calendar-deadlines.ics!";
+    });
+  </script>
+</body>
+</html>

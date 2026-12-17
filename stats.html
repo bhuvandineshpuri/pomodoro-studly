@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Studly — Stats, Breaks &amp; Export</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <script src="./src/ui/authGuard.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100vh;
+      background: radial-gradient(circle at 75% 28%, #221b28 0%, #121418 55%, #0c0d10 100%);
+      color: #f3f0ea;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      overflow-x: hidden;
+    }
+    #bg-3d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; cursor: grab; }
+    .ui { position: relative; z-index: 2; max-width: 600px; padding: 32px 28px 60px; pointer-events: none; }
+    .ui > * { pointer-events: auto; }
+    .nav { display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap; }
+    .pill {
+      text-decoration: none; color: #f3f0ea; font-size: 13px; font-weight: 500;
+      padding: 8px 15px; border-radius: 999px;
+      background: rgba(18, 19, 22, 0.76); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .pill.primary { background: #d42b23; border-color: #d42b23; color: #fff; }
+    .card {
+      background: rgba(18, 20, 24, 0.80); backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 16px;
+      padding: 20px; margin-bottom: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .muted { margin: 0 0 12px; font-size: 13px; color: #9aa2ad; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    select {
+      background: rgba(10, 11, 14, 0.8); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 9px; color: #f3f0ea; padding: 8px 10px; font-size: 13px;
+    }
+    .btn {
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08);
+      color: #fff; border-radius: 9px; padding: 8px 14px; font-size: 13px; cursor: pointer;
+    }
+    .btn.primary { background: #d42b23; border-color: #d42b23; }
+    .bar { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; margin: 8px 0 12px; }
+    .fill { height: 100%; background: #d42b23; width: 0%; transition: width 0.25s ease; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <canvas id="bg-3d"></canvas>
+  <main class="ui">
+    <nav class="nav">
+      <a class="pill" href="./menu.html">&larr; Studio Hub</a>
+      <a class="pill primary" href="./index.html">3D Pomodoro Desk</a>
+    </nav>
+
+    <div class="card">
+      <h1>Daily Focus Goal &amp; Streak</h1>
+      <div class="row" style="justify-content: space-between;">
+        <span id="goal-summary">0 / 4 Pomodoros today</span>
+        <span style="color: #8ee09a; font-size: 13px;">Streak: 1 day</span>
+      </div>
+      <div class="bar"><div class="fill" id="goal-fill"></div></div>
+      <div class="row">
+        <span class="muted" style="margin:0;">Target:</span>
+        <select id="daily-goal-select">
+          <option value="2">2</option><option value="4" selected>4</option><option value="6">6</option><option value="8">8</option>
+        </select>
+        <button class="btn" id="log-btn">+1 Completed</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h1>Break Suggester &amp; Desk Preferences</h1>
+      <p id="break-text" style="margin: 0 0 10px;">20-20-20 Rule: Look 20 ft away for 20 seconds.</p>
+      <div class="row" style="margin-bottom: 12px;">
+        <button class="btn" id="break-btn" style="flex: 1;">New Break Idea</button>
+        <button class="btn" id="zen-btn" style="flex: 1;">Zen Mode: Off</button>
+        <button class="btn" id="fmt-btn" style="flex: 1;">Clock: 24h</button>
+      </div>
+      <div class="row">
+        <span class="muted" style="margin:0;">Clock Opacity</span>
+        <input id="clock-opacity" type="range" min="0.08" max="0.65" step="0.02" value="0.34" style="flex:1; accent-color:#d42b23;" />
+      </div>
+    </div>
+
+    <div class="card">
+      <h1>Export Session Summary</h1>
+      <p class="muted">Download your study plan, notes, and completed Pomodoros as Markdown.</p>
+      <button class="btn primary" id="export-btn" style="width: 100%;">Download Summary (.md)</button>
+    </div>
+  </main>
+
+  <script type="module">
+    import { createStudio3D } from "./src/ui/studio3d.js";
+    createStudio3D(document.getElementById("bg-3d"), { focus: "all" });
+
+    let done = Number(localStorage.getItem("studly_done") || "0");
+    let goal = Number(localStorage.getItem("studly_goal") || "4");
+    const goalSel = document.getElementById("daily-goal-select");
+    goalSel.value = String(goal);
+    function render() {
+      localStorage.setItem("studly_done", String(done));
+      localStorage.setItem("studly_goal", String(goal));
+      document.getElementById("goal-summary").textContent = `${done} / ${goal} Pomodoros today`;
+      document.getElementById("goal-fill").style.width = `${Math.min(100, Math.round((done / goal) * 100))}%`;
+    }
+    render();
+    goalSel.addEventListener("change", () => { goal = Number(goalSel.value); render(); });
+    document.getElementById("log-btn").addEventListener("click", () => { done += 1; render(); });
+
+    const breaks = [
+      "20-20-20 Rule: Look 20 ft away for 20 seconds.",
+      "Drink a full glass of water and roll your shoulders.",
+      "Stand up and stretch your back & wrists for 2 minutes."
+    ];
+    let b = 0;
+    document.getElementById("break-btn").addEventListener("click", () => {
+      b = (b + 1) % breaks.length;
+      document.getElementById("break-text").textContent = breaks[b];
+    });
+
+    const prefs = JSON.parse(localStorage.getItem("studly_desk_prefs") || "{}");
+    let zen = Boolean(prefs.zen), is24h = prefs.is24h !== false;
+    const zenBtn = document.getElementById("zen-btn"), fmtBtn = document.getElementById("fmt-btn"), op = document.getElementById("clock-opacity");
+    if (prefs.opacity) op.value = String(prefs.opacity);
+    zenBtn.textContent = `Zen Mode: ${zen ? "On" : "Off"}`;
+    fmtBtn.textContent = `Clock: ${is24h ? "24h" : "12h"}`;
+    const savePrefs = () => localStorage.setItem("studly_desk_prefs", JSON.stringify({ zen, is24h, opacity: Number(op.value) }));
+    zenBtn.addEventListener("click", () => { zen = !zen; zenBtn.textContent = `Zen Mode: ${zen ? "On" : "Off"}`; savePrefs(); });
+    fmtBtn.addEventListener("click", () => { is24h = !is24h; fmtBtn.textContent = `Clock: ${is24h ? "24h" : "12h"}`; savePrefs(); });
+    op.addEventListener("input", savePrefs);
+
+    document.getElementById("export-btn").addEventListener("click", () => {
+      const tasks = JSON.parse(localStorage.getItem("studly_tasks") || "[]");
+      const notes = localStorage.getItem("studly_notes") || "";
+      const md = `# Studly Summary\nCompleted: ${done}/${goal}\n\n## Plan\n${tasks.map(t=>`- [${t.done?"x":" "}] ${t.title} (${t.mins}m)`).join("\n")}\n\n## Notes\n${notes}`;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
+      a.download = "studly-summary.md";
+      a.click();
+    });
+  </script>
+</body>
+</html>

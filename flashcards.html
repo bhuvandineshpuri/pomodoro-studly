@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Studly — 3D Flashcards</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <script src="./src/ui/authGuard.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100vh;
+      background: radial-gradient(circle at 75% 28%, #2a2118 0%, #121418 55%, #0c0d10 100%);
+      color: #f3f0ea;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      overflow-x: hidden;
+    }
+    #bg-3d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; cursor: grab; }
+    .ui { position: relative; z-index: 2; max-width: 580px; padding: 32px 28px 60px; pointer-events: none; }
+    .ui > * { pointer-events: auto; }
+    .nav { display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap; }
+    .pill {
+      text-decoration: none; color: #f3f0ea; font-size: 13px; font-weight: 500;
+      padding: 8px 15px; border-radius: 999px;
+      background: rgba(18, 19, 22, 0.76); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .pill.primary { background: #d42b23; border-color: #d42b23; color: #fff; }
+    .card {
+      background: rgba(18, 20, 24, 0.80); backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 16px;
+      padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .muted { margin: 0 0 18px; font-size: 13px; color: #9aa2ad; }
+    .fc-scene { perspective: 1000px; height: 190px; margin-bottom: 14px; cursor: pointer; }
+    .fc-inner {
+      position: relative; width: 100%; height: 100%; transition: transform 0.55s cubic-bezier(.2,.8,.2,1);
+      transform-style: preserve-3d;
+    }
+    .fc-inner.flipped { transform: rotateY(180deg); }
+    .fc-face {
+      position: absolute; inset: 0; backface-visibility: hidden;
+      border-radius: 14px; padding: 24px; display: grid; place-items: center; text-align: center;
+      font-size: 17px; font-weight: 600;
+      background: rgba(212, 43, 35, 0.14); border: 1px solid rgba(212, 43, 35, 0.4);
+    }
+    .fc-back {
+      transform: rotateY(180deg);
+      background: rgba(60, 102, 51, 0.22); border-color: rgba(110, 175, 95, 0.45);
+    }
+    .row { display: flex; gap: 8px; margin-top: 10px; }
+    input {
+      width: 100%; background: rgba(10, 11, 14, 0.8); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 9px; color: #f3f0ea; padding: 9px 11px; font-size: 13px; outline: none;
+    }
+    .btn {
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08);
+      color: #fff; border-radius: 9px; padding: 9px 14px; font-size: 13px; cursor: pointer; white-space: nowrap;
+    }
+    .btn.primary { background: #d42b23; border-color: #d42b23; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <canvas id="bg-3d"></canvas>
+  <main class="ui">
+    <nav class="nav">
+      <a class="pill" href="./menu.html">&larr; Studio Hub</a>
+      <a class="pill primary" href="./index.html">3D Pomodoro Desk</a>
+    </nav>
+
+    <div class="card">
+      <h1>3D Flashcard Recall</h1>
+      <p class="muted">Click the card to flip in 3D space. Build your active recall deck.</p>
+      <div class="fc-scene" id="fc-scene">
+        <div class="fc-inner" id="fc-inner">
+          <div class="fc-face" id="fc-front">Q</div>
+          <div class="fc-face fc-back" id="fc-back">A</div>
+        </div>
+      </div>
+      <div class="row" style="justify-content: space-between;">
+        <button class="btn" id="fc-prev">&larr; Prev</button>
+        <span id="fc-counter" class="muted" style="margin: 8px 0 0;">1 / 2</span>
+        <button class="btn" id="fc-next">Next &rarr;</button>
+      </div>
+      <div class="row" style="justify-content: space-between; margin-top: 10px;">
+        <button class="btn" data-sr="0.001" style="flex:1;">Again (1m)</button>
+        <button class="btn" data-sr="1" style="flex:1;">Good (1d)</button>
+        <button class="btn" data-sr="4" style="flex:1;">Easy (4d)</button>
+      </div>
+      <div class="muted" id="sr-status" style="margin-top: 8px; margin-bottom: 4px;"></div>
+      <div class="row">
+        <input id="fc-q" type="text" placeholder="Question" />
+        <input id="fc-a" type="text" placeholder="Answer" />
+        <button class="btn primary" id="fc-add">Add</button>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { createStudio3D } from "./src/ui/studio3d.js";
+    createStudio3D(document.getElementById("bg-3d"), { focus: "glass" });
+
+    const cards = JSON.parse(localStorage.getItem("studly_cards") || "null") || [
+      { q: "What is the Pomodoro Technique?", a: "25m focused sprint + 5m break cycle." },
+      { q: "40 Hz Gamma waves support?", a: "Cognitive focus & working memory." }
+    ];
+    let idx = 0;
+    const inner = document.getElementById("fc-inner");
+    const front = document.getElementById("fc-front");
+    const back = document.getElementById("fc-back");
+    const counter = document.getElementById("fc-counter");
+
+    function render() {
+      localStorage.setItem("studly_cards", JSON.stringify(cards));
+      inner.classList.remove("flipped");
+      front.textContent = cards[idx].q;
+      back.textContent = cards[idx].a;
+      counter.textContent = `${idx + 1} / ${cards.length}`;
+    }
+    render();
+
+    document.getElementById("fc-scene").addEventListener("click", () => inner.classList.toggle("flipped"));
+    document.getElementById("fc-prev").addEventListener("click", () => { idx = (idx - 1 + cards.length) % cards.length; render(); });
+    document.getElementById("fc-next").addEventListener("click", () => { idx = (idx + 1) % cards.length; render(); });
+    document.querySelectorAll("[data-sr]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const days = Number(btn.dataset.sr);
+        cards[idx].intervalDays = days;
+        cards[idx].dueAt = Date.now() + days * 86400000;
+        document.getElementById("sr-status").textContent =
+          days < 1 ? "Scheduled again in 1 min." : `Scheduled in ${days} day(s).`;
+        idx = (idx + 1) % cards.length;
+        render();
+      });
+    });
+
+    document.getElementById("fc-add").addEventListener("click", () => {
+      const q = document.getElementById("fc-q").value.trim();
+      const a = document.getElementById("fc-a").value.trim();
+      if (!q || !a) return;
+      cards.push({ q, a });
+      idx = cards.length - 1;
+      document.getElementById("fc-q").value = "";
+      document.getElementById("fc-a").value = "";
+      render();
+    });
+  </script>
+</body>
+</html>

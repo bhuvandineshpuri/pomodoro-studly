@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+renders/debug/
+renders/objects/
+renders/scene/index_*.png
+renders/scene/login_*.png
+renders/scene/menu_*.png
+renders/scene/planner_*.png
+renders/scene/flashcards_*.png
+renders/scene/review_*.png
+.wrangler/
+.dev.vars

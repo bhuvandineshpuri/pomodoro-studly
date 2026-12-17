@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Studly — Sign In</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #0f1113;
+      --panel: #15181c;
+      --surface: #1d2127;
+      --border: #2a3038;
+      --text: #f3f0ea;
+      --muted: #9aa2ad;
+      --accent: #d42b23;
+      --accent-hover: #e33830;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100vh;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .layout { display: grid; grid-template-columns: 1.24fr 1fr; min-height: 100vh; }
+    .video-stage {
+      position: relative; overflow: hidden; background: #0a0b0d;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 28px 32px;
+    }
+    .video-stage video {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0;
+    }
+    .video-scrim {
+      position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background: linear-gradient(180deg, rgba(12,13,15,0.55) 0%, rgba(12,13,15,0.08) 38%, rgba(12,13,15,0.8) 100%);
+    }
+    .stage-top, .stage-bottom { position: relative; z-index: 2; }
+    .stage-top { display: flex; align-items: center; justify-content: space-between; }
+    .brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-weight: 700; font-size: 19px; color: #fff; text-decoration: none;
+    }
+    .brand-mark {
+      width: 30px; height: 30px; border-radius: 9px;
+      background: radial-gradient(circle at 35% 30%, #ee4433, #b51914);
+      position: relative; display: grid; place-items: center;
+    }
+    .brand-mark::after {
+      content: ""; width: 9px; height: 5px; border-radius: 9px 9px 2px 2px;
+      background: #4f7f38; position: absolute; top: 4px;
+    }
+    .pill-btn {
+      appearance: none; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(16,18,21,0.55); backdrop-filter: blur(10px);
+      color: #f3f0ea; border-radius: 999px; padding: 6px 13px; font-size: 12px;
+      cursor: pointer; text-decoration: none;
+    }
+    .routine-card {
+      max-width: 480px; background: rgba(16,18,21,0.74); backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.14); border-radius: 14px; padding: 18px 20px;
+    }
+    .routine-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.08em; color: #f7b2a8; margin-bottom: 8px;
+    }
+    .routine-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: #e94335; }
+    .routine-title { margin: 0 0 6px; font-size: 18px; font-weight: 600; color: #fff; }
+    .routine-steps { margin: 0; font-size: 13px; color: #d2d6dc; line-height: 1.5; }
+
+    .auth-panel {
+      background: var(--panel); border-left: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center; padding: 30px 28px;
+    }
+    .auth-box { width: 100%; max-width: 420px; }
+    h1 { margin: 0 0 5px; font-size: 23px; font-weight: 650; }
+    .lead { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+    .auth-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      background: var(--bg); border: 1px solid var(--border); border-radius: 9px; padding: 3px; margin-bottom: 16px;
+    }
+    .auth-tab {
+      appearance: none; border: 0; background: transparent; color: var(--muted);
+      font-size: 12px; font-weight: 600; padding: 8px 4px; border-radius: 7px; cursor: pointer;
+    }
+    .auth-tab.active { background: var(--surface); color: var(--text); }
+    .goal-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .goal-chip {
+      border: 1px solid var(--border); background: var(--surface); color: #d6dae0;
+      border-radius: 999px; padding: 4px 10px; font-size: 11px; cursor: pointer;
+    }
+    .goal-chip.active { border-color: var(--accent); background: rgba(212,43,35,0.18); color: #fff; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; color: #c8cdd5; margin-bottom: 4px; }
+    input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="tel"] {
+      width: 100%; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    .row-2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; }
+    .check-row {
+      display: flex; align-items: center; gap: 8px; margin: 8px 0 12px;
+      font-size: 12px; color: #d6dae0; cursor: pointer;
+    }
+    .submit-btn {
+      width: 100%; padding: 11px 16px; border-radius: 8px; border: 0;
+      background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .submit-btn:hover { background: var(--accent-hover); }
+    .google-btn {
+      width: 100%; margin-top: 10px; padding: 10px 14px; border-radius: 8px;
+      border: 1px solid var(--border); background: #fff; color: #16181c;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .oauth-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .oauth-btn {
+      padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    .oauth-btn:hover { background: #262b33; }
+    .guest-btn {
+      width: 100%; margin-top: 10px; padding: 10px 14px; border-radius: 8px;
+      border: 1px dashed rgba(255,255,255,0.28); background: rgba(255,255,255,0.04);
+      color: #e4e7ec; font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    .guest-btn:hover { background: rgba(255,255,255,0.09); }
+    .divider {
+      display: flex; align-items: center; gap: 10px; margin: 14px 0 8px; color: var(--muted); font-size: 11px;
+    }
+    .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+    .status-msg { margin-top: 10px; font-size: 12px; min-height: 18px; color: #8ee09a; }
+    .status-msg.err { color: #ff8e86; }
+    details { margin-top: 10px; font-size: 11px; color: var(--muted); }
+    details summary { cursor: pointer; }
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; }
+      .video-stage { min-height: 40vh; }
+      .auth-panel { border-left: 0; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <section class="video-stage">
+      <video id="login-video" src="./assets/video/studly-login-hero.webm" poster="./renders/scene/best.png" autoplay muted loop playsinline></video>
+      <div class="video-scrim"></div>
+      <div class="stage-top">
+        <span class="brand"><span class="brand-mark"></span><span>Studly</span></span>
+        <button class="pill-btn" id="btn-video-toggle">Pause Video</button>
+      </div>
+      <div class="stage-bottom">
+        <div class="routine-card">
+          <div class="routine-badge"><span class="dot"></span><span id="routine-tag">Studly Routine Engine · Exam Prep</span></div>
+          <h2 class="routine-title" id="routine-title">25m Deep Focus &rarr; 5m Reset &rarr; 25m Recall</h2>
+          <p class="routine-steps" id="routine-desc">Sign in to unlock your 3D Pomodoro study desk, sync Google Calendar, and fix your daily schedule.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-box">
+        <h1>Sign in to Studly</h1>
+        <p class="lead">Sign in required to access your 3D Pomodoro study desk.</p>
+
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab active" data-tab="signin">Email Sign In</button>
+          <button type="button" class="auth-tab" data-tab="signup">Create Account</button>
+          <button type="button" class="auth-tab" data-tab="otp">Phone / OTP</button>
+        </div>
+
+        <div class="goal-chips">
+          <button type="button" class="goal-chip active" data-goal="exam" data-mins="25">Exam Prep (25/5)</button>
+          <button type="button" class="goal-chip" data-goal="reading" data-mins="45">Deep Reading (45/10)</button>
+          <button type="button" class="goal-chip" data-goal="problems" data-mins="15">Problem Sets (15/3)</button>
+        </div>
+
+        <!-- Email Sign In / Sign Up Form -->
+        <form id="email-form">
+          <div class="row-2" id="profile-row" style="display: none;">
+            <div class="field">
+              <label for="name">Name</label>
+              <input id="name" type="text" placeholder="Your name" autocomplete="name" />
+            </div>
+            <div class="field">
+              <label for="age">Age</label>
+              <input id="age" type="number" min="5" max="120" value="20" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" type="email" placeholder="you@university.edu" required autocomplete="email" />
+          </div>
+
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" type="password" placeholder="Enter password" required autocomplete="current-password" />
+          </div>
+
+          <label class="check-row">
+            <input id="link-cal-check" type="checkbox" checked />
+            <span>Link Google Calendar &amp; auto-fix schedule</span>
+          </label>
+
+          <button type="submit" class="submit-btn" id="email-submit-btn">Sign In &amp; Open Desk</button>
+        </form>
+
+        <!-- Phone / OTP Form -->
+        <form id="otp-form" style="display: none;">
+          <div class="field">
+            <label for="otp-target">Phone Number or Email</label>
+            <div style="display:flex;gap:8px;">
+              <input id="otp-target" type="text" placeholder="+1 555 019 2834 or email" required />
+              <button type="button" class="oauth-btn" id="send-otp-btn" style="white-space:nowrap;">Send Code</button>
+            </div>
+          </div>
+          <div class="field" id="otp-code-field" style="display:none;">
+            <label for="otp-code">6-Digit Passcode <span id="otp-hint" style="color:#f7b2a8;"></span></label>
+            <input id="otp-code" type="text" placeholder="Enter 6-digit code" maxlength="6" />
+          </div>
+          <button type="submit" class="submit-btn" id="otp-submit-btn">Verify OTP &amp; Sign In</button>
+        </form>
+
+        <div class="divider">or continue with</div>
+
+        <button type="button" class="google-btn" id="google-btn">
+          <svg width="17" height="17" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+          <span>Sign in with Google &amp; Link Calendar</span>
+        </button>
+
+        <div class="oauth-grid">
+          <button type="button" class="oauth-btn" data-provider="Apple">Continue with Apple</button>
+          <button type="button" class="oauth-btn" data-provider="GitHub">Continue with GitHub</button>
+        </div>
+
+        <button type="button" class="guest-btn" id="guest-btn">
+          Continue as Temporary Guest (Session Only)
+        </button>
+
+        <details>
+          <summary>Optional: Google OAuth Client ID</summary>
+          <div class="field" style="margin-top:6px;">
+            <input id="g-client-id" type="text" placeholder="xxxxxx.apps.googleusercontent.com" />
+          </div>
+        </details>
+
+        <div class="status-msg" id="status-msg"></div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import {
+      signInWithGoogle,
+      signInWithEmailPassword,
+      signInWithProvider,
+      signInAsGuest,
+      fixScheduleAroundCalendar,
+      getSavedGoogleClientId
+    } from "./src/ui/googleCalendarSync.js";
+
+    const videoEl = document.getElementById("login-video");
+    const videoBtn = document.getElementById("btn-video-toggle");
+    const emailForm = document.getElementById("email-form");
+    const otpForm = document.getElementById("otp-form");
+    const profileRow = document.getElementById("profile-row");
+    const emailSubmitBtn = document.getElementById("email-submit-btn");
+    const linkCalCheck = document.getElementById("link-cal-check");
+    const statusMsg = document.getElementById("status-msg");
+    const clientInput = document.getElementById("g-client-id");
+    if (clientInput) clientInput.value = getSavedGoogleClientId();
+    let authTab = "signin";
+    let sprintMins = 25;
+    let generatedOtp = "";
+
+    const routines = {
+      exam: { tag: "Studly Routine Engine · Exam Prep", title: "25m Deep Focus → 5m Reset → 25m Recall", desc: "Sign in to unlock your 3D Pomodoro study desk and sync your calendar." },
+      reading: { tag: "Studly Routine Engine · Deep Reading", title: "45m Uninterrupted Read → 10m Synthesis", desc: "Longer immersion windows for dense chapters." },
+      problems: { tag: "Studly Routine Engine · Problem Sets", title: "15m Rapid Drill → 3m Check → Repeat", desc: "Short high-momentum intervals to unstick tough problem sets." }
+    };
+
+    videoBtn.addEventListener("click", () => {
+      if (videoEl.paused) { videoEl.play(); videoBtn.textContent = "Pause Video"; }
+      else { videoEl.pause(); videoBtn.textContent = "Play Video"; }
+    });
+
+    document.querySelectorAll(".goal-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".goal-chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        sprintMins = Number(chip.dataset.mins);
+        const r = routines[chip.dataset.goal];
+        document.getElementById("routine-tag").textContent = r.tag;
+        document.getElementById("routine-title").textContent = r.title;
+        document.getElementById("routine-desc").textContent = r.desc;
+      });
+    });
+
+    document.querySelectorAll(".auth-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".auth-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        authTab = tab.dataset.tab;
+        statusMsg.textContent = "";
+        statusMsg.classList.remove("err");
+        if (authTab === "otp") {
+          emailForm.style.display = "none";
+          otpForm.style.display = "block";
+        } else {
+          emailForm.style.display = "block";
+          otpForm.style.display = "none";
+          const isSignup = authTab === "signup";
+          profileRow.style.display = isSignup ? "grid" : "none";
+          emailSubmitBtn.textContent = isSignup ? "Create Account & Open Desk" : "Sign In & Open Desk";
+        }
+      });
+    });
+
+    function enterApp(events, label) {
+      if (linkCalCheck.checked && events) {
+        fixScheduleAroundCalendar(events, sprintMins);
+      }
+      localStorage.setItem("studly_pending_timer", String(sprintMins));
+      statusMsg.classList.remove("err");
+      statusMsg.textContent = `${label} — opening your 3D desk…`;
+      setTimeout(() => { window.location.href = "./index.html"; }, 350);
+    }
+
+    emailForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      try {
+        const { auth, events } = signInWithEmailPassword({
+          email: document.getElementById("email").value,
+          password: document.getElementById("password").value,
+          name: document.getElementById("name").value,
+          age: document.getElementById("age").value,
+          isSignup: authTab === "signup",
+          linkCalendar: linkCalCheck.checked
+        });
+        enterApp(events, `Signed in as ${auth.name}`);
+      } catch (err) {
+        statusMsg.classList.add("err");
+        statusMsg.textContent = err.message;
+      }
+    });
+
+    document.getElementById("send-otp-btn").addEventListener("click", () => {
+      const target = document.getElementById("otp-target").value.trim();
+      if (!target) {
+        statusMsg.classList.add("err");
+        statusMsg.textContent = "Enter a phone number or email first.";
+        return;
+      }
+      generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
+      document.getElementById("otp-code-field").style.display = "block";
+      document.getElementById("otp-hint").textContent = `(Demo code: ${generatedOtp})`;
+      statusMsg.classList.remove("err");
+      statusMsg.textContent = `Passcode sent to ${target}.`;
+    });
+
+    otpForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const target = document.getElementById("otp-target").value.trim();
+      const code = document.getElementById("otp-code").value.trim();
+      if (!generatedOtp || code !== generatedOtp) {
+        statusMsg.classList.add("err");
+        statusMsg.textContent = "Invalid passcode. Click Send Code and enter the 6-digit code.";
+        return;
+      }
+      const { auth, events } = signInWithProvider("OTP", { name: target, linkCalendar: linkCalCheck.checked });
+      enterApp(events, `Verified ${auth.name}`);
+    });
+
+    document.getElementById("google-btn").addEventListener("click", async () => {
+      statusMsg.classList.remove("err");
+      statusMsg.textContent = "Connecting Google & Calendar…";
+      try {
+        const { auth, events } = await signInWithGoogle({
+          clientId: document.getElementById("g-client-id").value.trim(),
+          name: document.getElementById("name").value.trim() || "Google Student",
+          age: Number(document.getElementById("age").value) || 20,
+          linkCalendar: linkCalCheck.checked
+        });
+        enterApp(events, `Signed in with Google (${auth.name})`);
+      } catch (err) {
+        statusMsg.classList.add("err");
+        statusMsg.textContent = err.message;
+      }
+    });
+
+    document.querySelectorAll("[data-provider]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const provider = btn.dataset.provider;
+        const { auth, events } = signInWithProvider(provider, {
+          name: document.getElementById("name").value.trim() || `${provider} Student`,
+          linkCalendar: linkCalCheck.checked
+        });
+        enterApp(events, `Signed in with ${provider} (${auth.name})`);
+      });
+    });
+
+    document.getElementById("guest-btn").addEventListener("click", () => {
+      const { events } = signInAsGuest({ name: "Temporary Guest", linkCalendar: false });
+      enterApp(null, "Temporary Guest session started");
+    });
+  </script>
+</body>
+</html>
