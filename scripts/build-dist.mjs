@@ -37,7 +37,8 @@ const htmlFiles = [
   "flashcards.html",
   "notes.html",
   "stats.html",
-  "review.html"
+  "review.html",
+  "google8b3b94098b0fedbd.html"
 ];
 
 for (const file of htmlFiles) {
